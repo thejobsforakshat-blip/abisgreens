@@ -6,7 +6,7 @@ import { introDelay } from "./intro";
 
 const MAX_WAIT_MS = 5000; // Never hold the page longer than this, even on a slow connection.
 
-// Shown once, when the site is first opened. The animation itself is CSS, so it starts before JavaScript loads.
+// Shown once, when the site is first opened: just the ring drawing itself round the leaf mark, no text. The animation itself is CSS, so it starts before JavaScript loads.
 export default function Preloader() {
   const [stage, setStage] = useState<"loading" | "leaving" | "done">("loading");
 
@@ -51,7 +51,6 @@ export default function Preloader() {
         </svg>
         <Image src="/images/logo-mark.png" alt="" width={224} height={232} loading="eager" className="preloader-mark" />
       </div>
-      <Image src="/images/logo-name.png" alt="" width={336} height={92} loading="eager" className="preloader-name" />
     </div>
   );
 }

@@ -121,7 +121,18 @@ export default function TasteStory() {
         return;
       }
 
-      const lines = (selector: string) => SplitText.create(q(selector), { type: "lines", mask: "lines" }).lines;
+      // Each line slides up inside its own clipping mask. The masks get extra room below (taken back with a negative
+      // margin, so spacing is unchanged), otherwise the tails of g, y and p would be cut off by the tight line height.
+      const lines = (selector: string) => {
+        const split = SplitText.create(q(selector), { type: "lines", mask: "lines" });
+        for (const mask of split.masks as HTMLElement[]) {
+          mask.style.paddingBottom = "0.2em";
+          mask.style.marginBottom = "-0.2em";
+        }
+        return split.lines;
+      };
+      // Hidden lines sit this far below their slot, enough that none peeks through the taller mask.
+      const OUT = 135;
       const tossLines = lines("[data-split=toss]");
       const balletLines = lines("[data-split=ballet]");
       const plateLines = lines("[data-split=plate]");
@@ -129,14 +140,14 @@ export default function TasteStory() {
       // Scenes 2 and 3 start hidden in the markup (no flash before this runs); their parts are hidden one by one here.
       gsap.set(q("[data-panel=second]"), { y: 0, yPercent: 100 });
       gsap.set(q("[data-scene=ballet], [data-scene=plate]"), { autoAlpha: 1 });
-      gsap.set([balletLines, plateLines], { yPercent: 110 });
+      gsap.set([balletLines, plateLines], { yPercent: OUT });
       gsap.set(q("[data-fade=ballet], [data-fade=plate], [data-cta=plate]"), { autoAlpha: 0, y: 16 });
 
       // Scene 1 plays in once, after the loading screen.
       gsap
         .timeline({ delay: introDelay(), defaults: { ease: "expo.out" } })
         .from(q("[data-fade=toss]"), { autoAlpha: 0, y: 14, duration: 0.8, stagger: 0.08 }, 0.1)
-        .from(tossLines, { yPercent: 110, duration: 1.1, stagger: 0.1 }, 0.15)
+        .from(tossLines, { yPercent: OUT, duration: 1.1, stagger: 0.1 }, 0.15)
         .to(p, { intro: 1, duration: 1.8, ease: "power3.out" }, 0.3)
         .from(q("[data-cta=toss]"), { autoAlpha: 0, y: 16, duration: 0.8, stagger: 0.08 }, 0.7);
 
@@ -156,7 +167,7 @@ export default function TasteStory() {
         .to(p, { labels: 1, duration: 1.4 }, 3.6)
         // Hold on the welcome and the spiral, then clear them.
         .to(p, { labels: 0, duration: 0.8 }, 5.8)
-        .to(balletLines, { yPercent: -110, duration: 0.7, stagger: 0.06, ease: "power2.in" }, 6)
+        .to(balletLines, { yPercent: -OUT, duration: 0.7, stagger: 0.06, ease: "power2.in" }, 6)
         .to(q("[data-fade=ballet]"), { autoAlpha: 0, duration: 0.5 }, 6)
         // 02 → 03: everything drops back into the bowl.
         .to(p, { assemble: 1, duration: 2.2, ease: "power2.inOut" }, 6.3)
@@ -304,7 +315,7 @@ export default function TasteStory() {
                 ABIS <span className="text-leaf">Greens</span>
               </span>
               <span data-split="toss" className="mt-1 block text-[clamp(1.05rem,min(5vw,2.9svh),1.4rem)] text-foreground/80 lg:mt-3 lg:text-[clamp(1.3rem,2vw,1.9rem)]">
-                <span className="sr-only">– </span>Banquet, Fine Dining, Cafe and Catering
+                <span className="sr-only">– </span>Banquet | Fine Dining | Cafe and Catering
               </span>
             </h1>
             <p data-fade="toss" className="mt-3 max-w-md text-sm leading-6 text-muted lg:mt-5 lg:text-base lg:leading-7">
