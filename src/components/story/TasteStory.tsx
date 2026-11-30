@@ -86,20 +86,27 @@ function Welcome({ animated }: { animated: boolean }) {
 export default function TasteStory() {
   const root = useRef<HTMLElement>(null);
   const progress = useRef<StoryProgress>({ intro: 0, explode: 0, labels: 0, assemble: 0 });
-  const layout = useRef<StoryLayout>({ tossBottom: 520, welcomeBottom: 420, servedBottom: 360 });
+  const layout = useRef<StoryLayout>({ tossBottom: 520, welcomeBottom: 420, servedBottom: 360, servedFootTop: 640 });
   const tossWords = useRef<HTMLDivElement>(null);
   const welcomeWords = useRef<HTMLDivElement>(null);
   const servedWords = useRef<HTMLUListElement>(null);
+  const servedFoot = useRef<HTMLDivElement>(null);
 
   // Measure where the words end (layout positions, unaffected by the scroll animation) whenever the size changes.
   useEffect(() => {
     const measure = () => {
-      const bottom = (element: HTMLElement | null) => {
+      const top = (element: HTMLElement | null) => {
         let y = 0;
         for (let node: HTMLElement | null = element; node && node !== root.current; node = node.offsetParent as HTMLElement | null) y += node.offsetTop;
-        return y + (element?.offsetHeight ?? 0);
+        return y;
       };
-      layout.current = { tossBottom: bottom(tossWords.current), welcomeBottom: bottom(welcomeWords.current), servedBottom: bottom(servedWords.current) };
+      const bottom = (element: HTMLElement | null) => top(element) + (element?.offsetHeight ?? 0);
+      layout.current = {
+        tossBottom: bottom(tossWords.current),
+        welcomeBottom: bottom(welcomeWords.current),
+        servedBottom: bottom(servedWords.current),
+        servedFootTop: top(servedFoot.current),
+      };
       root.current!.style.setProperty("--split", `${layout.current.tossBottom + 20}px`);
     };
     measure();
@@ -350,34 +357,26 @@ export default function TasteStory() {
           </div>
         </div>
 
-        {/* 03 Served: "What we do", the heading, the four services around the bowl, and the reservation button */}
+        {/* 03 Served, top to bottom: "What we do" and the four services, the bowl (3D, fitted in between),
+            then "Your table is waiting" right above the reservation button. */}
         {/* Click-through layer: it covers scene 1 while transparent, so only its own button takes clicks. */}
-        <div data-scene="plate" className="invisible pointer-events-none absolute inset-0 z-20 flex flex-col items-center px-6 pt-28 pb-10 text-center text-foreground">
+        <div data-scene="plate" className="invisible pointer-events-none absolute inset-0 z-20 flex flex-col items-center px-4 pt-[max(6.5rem,14svh)] pb-[max(1.5rem,4svh)] text-center text-foreground min-[360px]:px-6 lg:pt-28">
           <p data-fade="plate" className={`${eyebrow} text-brand-deep`}>
             {story.welcome.servicesTitle}
           </p>
-          <h2 data-split="plate" className="mt-3 font-display text-[clamp(2.2rem,5vw,4.6rem)] leading-[1.05]">
-            {story.plate.title}
-          </h2>
-          {/* Phones: a 2 x 2 grid under the heading. Wide screens: two cards either side of the bowl. */}
-          <ul ref={servedWords} aria-label={story.welcome.servicesTitle} className="mt-5 grid w-full max-w-md grid-cols-2 gap-1.5 sm:gap-2 lg:hidden">
+          <ul ref={servedWords} aria-label={story.welcome.servicesTitle} className="mt-3 grid w-full max-w-md grid-cols-2 gap-1.5 sm:gap-2 lg:mt-4 lg:max-w-5xl lg:grid-cols-4 lg:gap-4">
             {services.map((service) => (
               <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
             ))}
           </ul>
-          <ul aria-label={story.welcome.servicesTitle} className="absolute top-[52%] left-[max(1.5rem,5vw)] hidden w-[clamp(13rem,19vw,17rem)] -translate-y-1/2 flex-col gap-4 lg:flex">
-            {services.slice(0, 2).map((service) => (
-              <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
-            ))}
-          </ul>
-          <ul aria-label={story.welcome.servicesTitle} className="absolute top-[52%] right-[max(1.5rem,5vw)] hidden w-[clamp(13rem,19vw,17rem)] -translate-y-1/2 flex-col gap-4 lg:flex">
-            {services.slice(2).map((service) => (
-              <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
-            ))}
-          </ul>
-          <Link data-cta="plate" href={journeys.reserve.href} className="bg-leaf-button pointer-events-auto mt-auto rounded-full px-8 py-3 text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5">
-            {story.plate.cta}
-          </Link>
+          <div ref={servedFoot} className="mt-auto flex flex-col items-center">
+            <h2 data-split="plate" className="font-display text-[clamp(1.8rem,min(8vw,4.6svh),3.6rem)] leading-[1.05]">
+              {story.plate.title}
+            </h2>
+            <Link data-cta="plate" href={journeys.reserve.href} className="bg-leaf-button pointer-events-auto mt-4 rounded-full px-8 py-3 text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5 lg:mt-5">
+              {story.plate.cta}
+            </Link>
+          </div>
         </div>
       </section>
 

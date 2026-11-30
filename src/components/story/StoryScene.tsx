@@ -31,7 +31,7 @@ import {
 
 export type StoryProgress = { intro: number; explode: number; labels: number; assemble: number };
 // Where the words end on screen (px from the top of the section), so the 3D on phones starts below them.
-export type StoryLayout = { tossBottom: number; welcomeBottom: number; servedBottom: number };
+export type StoryLayout = { tossBottom: number; welcomeBottom: number; servedBottom: number; servedFootTop: number };
 export type LabelRefs = { box: HTMLDivElement | null; line: SVGLineElement | null; dot: SVGCircleElement | null }[];
 
 type Kind = "garlic" | "pepperR" | "pepperY" | "pepperG" | "broccoli" | "corn" | "mushroom" | "sauce" | "chilli" | "herbs" | "pepper";
@@ -222,8 +222,8 @@ export default function StoryScene({
     const cam = state.camera;
     // In scene 1 the camera sits higher, looking down into the bowl so the pasta and toppings show.
     const above = (1 - e) * (1 - a);
-    // On phones the last scene keeps the camera still, so the measured space for the bowl stays exact.
-    const lean = wide ? a : 0;
+    // The last scene keeps the camera still, so the measured space for the bowl stays exact.
+    const lean = 0;
     cam.position.set(0, 0.9 + lean * 0.3 + above * 1.7, 7.5 + e * 0.35 - lean * 0.6 - above * 0.3);
     cam.lookAt(0, -lean * 0.3 - above * 0.35, 0);
 
@@ -255,17 +255,13 @@ export default function StoryScene({
 
     // The bowl in each scene: [position, size].
     const b2 = new Vector3(centre.x, centre.y - spiralH / 2 - (wide ? 0.55 : 0.4 / k), 0);
-    // Served: on phones the bowl fits between the "What we do" cards and the reservation button (about 96 px tall).
-    let b3 = new Vector3(0, -1.45, 0);
-    let bs3 = 1.5;
-    if (!wide) {
-      const top = toWorld(layout.current.servedBottom + 12);
-      const bottom = toWorld(height - 100);
-      const space = Math.max(0.4, top - bottom);
-      const world = Math.min(space / 0.95, (2 * halfW * 0.8) / 2.13);
-      bs3 = world / k;
-      b3 = new Vector3(0, (bottom + (space - world * 0.88) / 2) / k, 0);
-    }
+    // Served: the bowl fits in the measured space between the "What we do" cards and the heading above the button.
+    const servedTop = toWorld(layout.current.servedBottom + 14);
+    const servedBottom = toWorld(layout.current.servedFootTop - 12);
+    const servedSpace = Math.max(0.4, servedTop - servedBottom);
+    const servedWorld = Math.min(servedSpace / 0.95, (2 * halfW * (wide ? 0.42 : 0.8)) / 2.13);
+    const bs3 = servedWorld / k;
+    const b3 = new Vector3(0, (servedBottom + (servedSpace - servedWorld * 0.88) / 2) / k, 0);
     const bs = [bs1, wide ? 1.0 : 1.15, bs3];
     const bowlPos = tmp.d.copy(b1).lerp(b2, e).lerp(b3, a);
     const bowlSize = MathUtils.lerp(MathUtils.lerp(bs[0], bs[1], e), bs[2], a);
