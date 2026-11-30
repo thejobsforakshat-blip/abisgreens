@@ -175,5 +175,7 @@ body {
     transition: none;
   }
   .preloader-ring,
-  .preloader-mark,
+  .preloader-mark {
+    animation: none;
   }
+}
