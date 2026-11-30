@@ -1,26 +1,186 @@
 @import "tailwindcss";
 
+/* Colours measured from the Abis Greens logo: leaf green, charcoal and white.
+   --brand-deep is a darker shade of the leaf green, for readable text on white. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #232423;
+  --muted: #535753;
+  --brand: #64bc1f;
+  --brand-light: #b1e28c;
+  --brand-deep: #3d7a16;
+  --surface: #f3f9ee;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-light: var(--brand-light);
+  --color-brand-deep: var(--brand-deep);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* The leaf gradient: light tip to deep base. */
+@utility bg-leaf {
+  background-image: linear-gradient(135deg, var(--brand-light), var(--brand) 50%, var(--brand-deep));
+}
+
+/* Lighter version for buttons, so charcoal text stays readable. */
+@utility bg-leaf-button {
+  background-image: linear-gradient(135deg, var(--brand-light), var(--brand));
+}
+
+/* Gradient-filled lettering, for large text on dark areas. */
+@utility text-leaf {
+  background-image: linear-gradient(100deg, var(--brand-light), var(--brand));
+  background-clip: text;
+  color: transparent;
+}
+
+/* Jump targets land below the fixed header. */
+[id] {
+  scroll-margin-top: 7rem;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), sans-serif;
+}
+
+/* Charcoal areas (hero, contact, footer) swap the text colours. */
+.on-dark {
+  --background: #232423;
+  --foreground: #ffffff;
+  --muted: #cfd3cd;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Soft green glow on the charcoal contact area. */
+.leaf-glow {
+  background-image:
+    radial-gradient(60% 80% at 100% 0%, rgb(100 188 31 / 0.28), transparent 70%),
+    radial-gradient(50% 70% at 0% 100%, rgb(61 122 22 / 0.35), transparent 70%);
+}
+
+/* Labels and plates appearing on the ordering page. */
+@keyframes drift {
+  to {
+    scale: 1.08;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[pop"] {
+    animation: none;
+  }
+}
+
+/* Navigation links: a leaf underline grows on hover. */
+.nav-link {
+  padding-block: 0.35rem;
+  background: linear-gradient(90deg, var(--brand), var(--brand-deep)) left bottom / 0 2px no-repeat;
+  transition: background-size 0.3s, color 0.3s;
+}
+.nav-link:hover,
+.nav-link:focus-visible,
+.nav-link[aria-current="page"] {
+  background-size: 100% 2px;
+  color: var(--brand-deep);
+}
+
+/* Opening screen: the ring draws, the leaves and spoon grow in, then the name rises. */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  background: #ffffff;
+  transition: clip-path 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  clip-path: circle(150% at 50% 50%);
+  /* If JavaScript never runs, the screen still goes away. */
+  animation: preloader-failsafe 0s 8s forwards;
+}
+.preloader-leaving {
+  clip-path: circle(0% at 50% 50%);
+  pointer-events: none;
+}
+.preloader-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 12.5rem;
+  height: 12.5rem;
+}
+.preloader-ring {
+  stroke-dasharray: 1;
+  animation: draw-ring 2s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.preloader-mark {
+  width: 7.5rem;
+  height: auto;
+  animation:
+    grow-leaves 1.2s 0.2s cubic-bezier(0.2, 0.9, 0.2, 1) both,
+    breathe 1.8s 1.4s ease-in-out infinite;
+}
+.preloader-name {
+  width: 15rem;
+  height: auto;
+  animation: rise-name 0.8s 1s ease-out both;
+}
+@keyframes draw-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes grow-leaves {
+  from {
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(14px) scale(0.85);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+@keyframes rise-name {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes preloader-failsafe {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preloader {
+    transition: none;
+  }
+  .preloader-ring,
+  .preloader-mark,
+  .preloader-name {
+    animation: none;
+  }
 }
