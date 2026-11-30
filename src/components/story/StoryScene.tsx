@@ -93,6 +93,8 @@ const nestTop = (x: number, z: number, fill: number) => {
 // Scene 3: laid side by side across the bowl, resting on the rim, clear of the heaped pasta.
 const CHOP_TIP = new Vector3(-0.05, 0, 0.15);
 const CHOP_LEAN = [new Vector3(1.0, 1.35, -0.75), new Vector3(1.12, 1.3, -0.58)];
+// When the words sit above the bowl (phones, tablets), the chopsticks lean flatter so they stay out of the text.
+const CHOP_LEAN_LOW = [new Vector3(1.2, 0.62, -0.62), new Vector3(1.28, 0.56, -0.45)];
 const CHOP_REST = [
   { tip: new Vector3(-1.12, 0.66, -0.47), along: new Vector3(1, 0.0, -0.04) },
   { tip: new Vector3(-1.08, 0.66, -0.61), along: new Vector3(1, 0.0, 0.02) },
@@ -191,6 +193,7 @@ export default function StoryScene({
   const stickTurns = useMemo(
     () => ({
       lean: CHOP_LEAN.map((top) => new Quaternion().setFromUnitVectors(UP, top.clone().sub(CHOP_TIP).normalize())),
+      leanLow: CHOP_LEAN_LOW.map((top) => new Quaternion().setFromUnitVectors(UP, top.clone().sub(CHOP_TIP).normalize())),
       rest: CHOP_REST.map(({ along }) => new Quaternion().setFromUnitVectors(UP, along.clone().normalize())),
     }),
     [],
@@ -203,7 +206,8 @@ export default function StoryScene({
     const { intro, explode, labels: labelsIn, assemble } = progress.current;
     const { width, height } = state.size;
     const aspect = width / height;
-    const wide = aspect > 1.1;
+    // "Wide" follows the page layout: from 1024 px the words sit on the left and the food on the right.
+    const wide = width >= 1024;
     // A portrait camera sees little width: scale to fit it. Positions below are in world units, divided by k.
     const k = wide ? 1 : MathUtils.clamp(aspect / 1.25, 0.35, 1);
     root.current?.scale.setScalar(k);
@@ -275,7 +279,7 @@ export default function StoryScene({
       const away = tmp.c.copy(start).add(tmp.e2.set(1.2, 3.2, -0.4));
       const rest = tmp.e3.copy(CHOP_REST[n].tip).multiplyScalar(bs[2]).add(b3);
       stick.position.copy(start).lerp(away, e).lerp(rest, land);
-      stick.quaternion.copy(stickTurns.lean[n]).slerp(stickTurns.rest[n], land);
+      stick.quaternion.copy((wide ? stickTurns.lean : stickTurns.leanLow)[n]).slerp(stickTurns.rest[n], land);
       stick.scale.setScalar(Math.max(0.0001, MathUtils.lerp(bs[0] * (1 - e), bs[2], land)));
     });
 
