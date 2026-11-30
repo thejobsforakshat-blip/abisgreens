@@ -7,7 +7,8 @@ import { usePathname } from "next/navigation";
 import { journeys, links, restaurant } from "@/content";
 
 // Section links ("#about") stay on the home page; from other pages they lead back to it.
-const resolve = (href: string, home: boolean) => (href.startsWith("#") && !home ? `/${href}` : href);
+// "#contact" is the footer, which every page has, so it always scrolls on the page you are on.
+const resolve = (href: string, home: boolean) => (href.startsWith("#") && !home && href !== "#contact" ? `/${href}` : href);
 
 const leftLinks = links.filter((link) => ["#about", "/order#full-menu", "#gallery"].includes(link.href));
 const rightLinks = links.filter((link) => ["#contact", journeys.order.href].includes(link.href));

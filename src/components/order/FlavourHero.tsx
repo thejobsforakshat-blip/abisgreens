@@ -63,6 +63,13 @@ export default function FlavourHero({
   const parts = plateFor(dish.name).parts;
   const running = !paused && !holding && !reduced && visible;
 
+  // A dish picked from the menu holds the platter for a while, then it carries on turning by itself.
+  useEffect(() => {
+    if (!paused) return;
+    const timer = window.setTimeout(() => setPaused(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [paused, slots, turn]);
+
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => setTurn((value) => value + 1), STEP_MS);
@@ -212,15 +219,6 @@ export default function FlavourHero({
           })}
         </div>
 
-        {!reduced && (
-          <button
-            type="button"
-            onClick={() => setPaused(!paused)}
-            className={`${caps} absolute bottom-[5.5rem] left-1/2 z-30 min-h-9 sm:bottom-2 -translate-x-1/2 rounded-full bg-white/70 px-4 ${middle}`}
-          >
-            {paused ? "Play" : "Pause"}
-          </button>
-        )}
       </div>
 
       <MenuPanel

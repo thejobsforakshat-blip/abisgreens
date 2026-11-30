@@ -113,10 +113,15 @@ export const menu: { course: string; dishes: Dish[] }[] = [
   },
 ];
 
+// Gallery photos, shown without captions. `alt` describes each one for screen readers; sizes are the files' own.
 export const gallery = [
-  { src: "/images/pizza.jpg", caption: "Cheese pull pizza" },
-  { src: "/images/burger.jpg", caption: "Cafe burger" },
-  { src: "/images/interior.jpg", caption: "Inside the cafe" },
+  { src: "/images/banquet-lawn.png", alt: "The Abis Greens lawn set with covered chairs for an event, the building behind", width: 360, height: 360 },
+  { src: "/images/bun-maska.png", alt: "Bun maska with chai and coffee: complimentary bun maska offer poster", width: 387, height: 516 },
+  { src: "/images/dining-room.png", alt: "The fine dining room with wooden tables and round mirrors", width: 225, height: 225 },
+  { src: "/images/pizza.jpg", alt: "Cheese pull pizza", width: 344, height: 264 },
+  { src: "/images/korean-bun.png", alt: "Korean garlic cream cheese bun, new addition poster", width: 387, height: 516 },
+  { src: "/images/burger.jpg", alt: "Cafe burger", width: 344, height: 264 },
+  { src: "/images/interior.jpg", alt: "Inside the cafe", width: 344, height: 264 },
 ];
 
 // The home page scroll story, modelled on the reference video: the dish on the storefront photo, its ingredients
