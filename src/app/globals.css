@@ -69,6 +69,13 @@ body {
 }
 
 /* Labels and plates appearing on the ordering page. */
+/* The Instagram ribbon: the strip holds two copies of the posts, so sliding it half its width loops seamlessly. */
+@keyframes ribbon {
+  to {
+    translate: -50% 0;
+  }
+}
+
 @keyframes drift {
   to {
     scale: 1.08;

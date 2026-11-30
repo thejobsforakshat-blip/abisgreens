@@ -146,3 +146,18 @@ export const story = {
     "Black pepper & salt",
   ],
 };
+
+// The Instagram ribbon above the footer. PLACEHOLDER: the handle is not confirmed; replace it with the
+// restaurant's real account (and swap in real posts) before going live.
+export const instagram = {
+  handle: "abisgreens",
+  url: "https://www.instagram.com/abisgreens/",
+  posts: [
+    { src: "/images/banquet-lawn.png", alt: "Event lawn set with covered chairs" },
+    { src: "/images/bun-maska.png", alt: "Bun maska with chai and coffee" },
+    { src: "/images/storefront.jpg", alt: "The Abis Greens entrance and garden path" },
+    { src: "/images/dining-room.png", alt: "The fine dining room" },
+    { src: "/images/korean-bun.png", alt: "Korean garlic cream cheese bun" },
+    { src: "/images/storefront-night.webp", alt: "The Abis Greens sign lit at night" },
+  ],
+};
