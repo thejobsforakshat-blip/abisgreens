@@ -152,12 +152,14 @@ export const story = {
 export const instagram = {
   handle: "abisgreens",
   url: "https://www.instagram.com/abisgreens/",
+  // Portrait posters from the restaurant's own social feed. `focus` keeps a poster's headline in frame when cropped.
   posts: [
-    { src: "/images/banquet-lawn.png", alt: "Event lawn set with covered chairs" },
-    { src: "/images/bun-maska.png", alt: "Bun maska with chai and coffee" },
-    { src: "/images/storefront.jpg", alt: "The Abis Greens entrance and garden path" },
-    { src: "/images/dining-room.png", alt: "The fine dining room" },
-    { src: "/images/korean-bun.png", alt: "Korean garlic cream cheese bun" },
-    { src: "/images/storefront-night.webp", alt: "The Abis Greens sign lit at night" },
-  ],
+    { src: "/images/insta/bun-maska-chai.png", alt: "Simply Buntastic: complimentary bun maska with chai" },
+    { src: "/images/insta/saute-veg.png", alt: "Saute Veg, ready to become your favourite" },
+    { src: "/images/insta/matcha-cheesecake.webp", alt: "Matcha cheesecake, the newest dessert on the menu", focus: "top" },
+    { src: "/images/insta/navratri-special.png", alt: "Navratri special thali with vrat-friendly flavours" },
+    { src: "/images/insta/palette-of-pours.png", alt: "Palette of pours: seven mocktails and coolers" },
+    { src: "/images/insta/winter-under-the-stars.png", alt: "Winter Under the Stars, an outdoor dining experience" },
+    { src: "/images/insta/kids-menu.png", alt: "Little Appetites, Big Happiness: the kids menu" },
+  ] as { src: string; alt: string; focus?: "top" }[],
 };
