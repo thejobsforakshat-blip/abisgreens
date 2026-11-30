@@ -147,11 +147,10 @@ export const story = {
   ],
 };
 
-// The Instagram ribbon above the footer. PLACEHOLDER: the handle is not confirmed; replace it with the
-// restaurant's real account (and swap in real posts) before going live.
+// The Instagram ribbon above the footer: the restaurant's account.
 export const instagram = {
-  handle: "abisgreens",
-  url: "https://www.instagram.com/abisgreens/",
+  handle: "abisgreens_india",
+  url: "https://www.instagram.com/abisgreens_india/",
   // Portrait posters from the restaurant's own social feed. `focus` keeps a poster's headline in frame when cropped.
   posts: [
     { src: "/images/insta/bun-maska-chai.png", alt: "Simply Buntastic: complimentary bun maska with chai" },
