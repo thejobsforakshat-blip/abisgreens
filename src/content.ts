@@ -132,7 +132,7 @@ export const story = {
   dish: "White Sauce Spaghetti",
   welcome: { eyebrow: "Welcome", title: "Good food, under one green roof", servicesTitle: "What we do" },
   ballet: { eyebrow: "The ingredient ballet" },
-  plate: { number: "03", eyebrow: "The masterpiece", title: "Your table is waiting.", cta: "Reserve a table" },
+  plate: { title: "Your table is waiting.", cta: "Reserve a table" },
   // Each label points at one ingredient in the 3D spiral (same order as LABEL_ANCHORS in StoryScene).
   ingredients: [
     "Spaghetti",

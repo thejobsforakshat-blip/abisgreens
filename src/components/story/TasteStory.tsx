@@ -44,7 +44,18 @@ function useSmallScreen() {
   );
 }
 
-// "Welcome" and "What we do". Shown beside the spiral, or as a plain section when motion is reduced.
+// One "What we do" card.
+function ServiceCard({ service, fade }: { service: (typeof services)[number]; fade: Record<string, string> }) {
+  return (
+    <li {...fade} className="relative overflow-hidden rounded-xl bg-white px-2.5 pt-2.5 pb-2 text-left shadow-sm sm:px-3 sm:pt-3.5 sm:pb-3 lg:shadow-[0_14px_30px_-20px_rgb(35_36_35/0.5)]">
+      <span aria-hidden="true" className="bg-leaf absolute inset-x-0 top-0 h-1" />
+      <h3 className="font-display text-sm min-[360px]:text-base lg:text-lg">{service.title}</h3>
+      <p className="mt-0.5 hidden text-xs leading-5 text-muted sm:block">{service.text}</p>
+    </li>
+  );
+}
+
+// "Welcome". Shown beside the spiral, or as a plain section (with the services) when motion is reduced.
 function Welcome({ animated }: { animated: boolean }) {
   const fade = animated ? { "data-fade": "ballet" } : {};
   return (
@@ -58,18 +69,16 @@ function Welcome({ animated }: { animated: boolean }) {
       <p {...fade} className="mt-3 text-[13px] leading-5 text-muted min-[360px]:text-sm min-[360px]:leading-6 lg:mt-4 lg:text-base lg:leading-7 max-lg:[@media(max-height:740px)]:line-clamp-3">
         {restaurant.about}
       </p>
-      <p {...fade} className={`${eyebrow} mt-6 text-brand-deep`}>
-        {story.welcome.servicesTitle}
-      </p>
-      <ul {...fade} className="mt-2 grid grid-cols-2 gap-1.5 lg:mt-3 lg:gap-2">
-        {services.map((service) => (
-          <li key={service.title} className="relative overflow-hidden rounded-xl bg-white px-2.5 pt-2.5 pb-2 shadow-sm lg:px-3 lg:pt-3.5 lg:pb-3">
-            <span aria-hidden="true" className="bg-leaf absolute inset-x-0 top-0 h-1" />
-            <h3 className="font-display text-sm min-[360px]:text-base lg:text-lg">{service.title}</h3>
-            <p className="mt-0.5 hidden text-xs leading-5 text-muted sm:block">{service.text}</p>
-          </li>
-        ))}
-      </ul>
+      {!animated && (
+        <>
+          <p className={`${eyebrow} mt-6 text-brand-deep`}>{story.welcome.servicesTitle}</p>
+          <ul className="mt-2 grid grid-cols-2 gap-1.5 lg:mt-3 lg:gap-2">
+            {services.map((service) => (
+              <ServiceCard key={service.title} service={service} fade={{}} />
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
@@ -77,9 +86,10 @@ function Welcome({ animated }: { animated: boolean }) {
 export default function TasteStory() {
   const root = useRef<HTMLElement>(null);
   const progress = useRef<StoryProgress>({ intro: 0, explode: 0, labels: 0, assemble: 0 });
-  const layout = useRef<StoryLayout>({ tossBottom: 520, welcomeBottom: 420 });
+  const layout = useRef<StoryLayout>({ tossBottom: 520, welcomeBottom: 420, servedBottom: 360 });
   const tossWords = useRef<HTMLDivElement>(null);
   const welcomeWords = useRef<HTMLDivElement>(null);
+  const servedWords = useRef<HTMLUListElement>(null);
 
   // Measure where the words end (layout positions, unaffected by the scroll animation) whenever the size changes.
   useEffect(() => {
@@ -89,7 +99,7 @@ export default function TasteStory() {
         for (let node: HTMLElement | null = element; node && node !== root.current; node = node.offsetParent as HTMLElement | null) y += node.offsetTop;
         return y + (element?.offsetHeight ?? 0);
       };
-      layout.current = { tossBottom: bottom(tossWords.current), welcomeBottom: bottom(welcomeWords.current) };
+      layout.current = { tossBottom: bottom(tossWords.current), welcomeBottom: bottom(welcomeWords.current), servedBottom: bottom(servedWords.current) };
       root.current!.style.setProperty("--split", `${layout.current.tossBottom + 20}px`);
     };
     measure();
@@ -340,18 +350,31 @@ export default function TasteStory() {
           </div>
         </div>
 
-        {/* 03 The masterpiece */}
+        {/* 03 Served: "What we do", the heading, the four services around the bowl, and the reservation button */}
         {/* Click-through layer: it covers scene 1 while transparent, so only its own button takes clicks. */}
         <div data-scene="plate" className="invisible pointer-events-none absolute inset-0 z-20 flex flex-col items-center px-6 pt-28 pb-10 text-center text-foreground">
           <p data-fade="plate" className={`${eyebrow} text-brand-deep`}>
-            {story.plate.number}
-          </p>
-          <p data-fade="plate" className={`${eyebrow} mt-1 text-brand-deep`}>
-            {story.plate.eyebrow}
+            {story.welcome.servicesTitle}
           </p>
           <h2 data-split="plate" className="mt-3 font-display text-[clamp(2.2rem,5vw,4.6rem)] leading-[1.05]">
             {story.plate.title}
           </h2>
+          {/* Phones: a 2 x 2 grid under the heading. Wide screens: two cards either side of the bowl. */}
+          <ul ref={servedWords} aria-label={story.welcome.servicesTitle} className="mt-5 grid w-full max-w-md grid-cols-2 gap-1.5 sm:gap-2 lg:hidden">
+            {services.map((service) => (
+              <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
+            ))}
+          </ul>
+          <ul aria-label={story.welcome.servicesTitle} className="absolute top-[52%] left-[max(1.5rem,5vw)] hidden w-[clamp(13rem,19vw,17rem)] -translate-y-1/2 flex-col gap-4 lg:flex">
+            {services.slice(0, 2).map((service) => (
+              <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
+            ))}
+          </ul>
+          <ul aria-label={story.welcome.servicesTitle} className="absolute top-[52%] right-[max(1.5rem,5vw)] hidden w-[clamp(13rem,19vw,17rem)] -translate-y-1/2 flex-col gap-4 lg:flex">
+            {services.slice(2).map((service) => (
+              <ServiceCard key={service.title} service={service} fade={{ "data-fade": "plate" }} />
+            ))}
+          </ul>
           <Link data-cta="plate" href={journeys.reserve.href} className="bg-leaf-button pointer-events-auto mt-auto rounded-full px-8 py-3 text-sm font-semibold shadow-lg transition-transform hover:-translate-y-0.5">
             {story.plate.cta}
           </Link>

@@ -31,7 +31,7 @@ import {
 
 export type StoryProgress = { intro: number; explode: number; labels: number; assemble: number };
 // Where the words end on screen (px from the top of the section), so the 3D on phones starts below them.
-export type StoryLayout = { tossBottom: number; welcomeBottom: number };
+export type StoryLayout = { tossBottom: number; welcomeBottom: number; servedBottom: number };
 export type LabelRefs = { box: HTMLDivElement | null; line: SVGLineElement | null; dot: SVGCircleElement | null }[];
 
 type Kind = "garlic" | "pepperR" | "pepperY" | "pepperG" | "broccoli" | "corn" | "mushroom" | "sauce" | "chilli" | "herbs" | "pepper";
@@ -222,8 +222,10 @@ export default function StoryScene({
     const cam = state.camera;
     // In scene 1 the camera sits higher, looking down into the bowl so the pasta and toppings show.
     const above = (1 - e) * (1 - a);
-    cam.position.set(0, 0.9 + a * 0.3 + above * 1.7, 7.5 + e * 0.35 - a * 0.6 - above * 0.3);
-    cam.lookAt(0, -a * 0.3 - above * 0.35, 0);
+    // On phones the last scene keeps the camera still, so the measured space for the bowl stays exact.
+    const lean = wide ? a : 0;
+    cam.position.set(0, 0.9 + lean * 0.3 + above * 1.7, 7.5 + e * 0.35 - lean * 0.6 - above * 0.3);
+    cam.lookAt(0, -lean * 0.3 - above * 0.35, 0);
 
     // Scene 1: the bowl centred in the green half (right on wide screens, below the words on phones), sliding in.
     const slide = (1 - intro) * (wide ? 4 : 2 / k);
@@ -253,8 +255,18 @@ export default function StoryScene({
 
     // The bowl in each scene: [position, size].
     const b2 = new Vector3(centre.x, centre.y - spiralH / 2 - (wide ? 0.55 : 0.4 / k), 0);
-    const b3 = wide ? new Vector3(0, -1.45, 0) : new Vector3(0, -0.95 / k, 0);
-    const bs = [bs1, wide ? 1.0 : 1.15, wide ? 1.5 : 1.55];
+    // Served: on phones the bowl fits between the "What we do" cards and the reservation button (about 96 px tall).
+    let b3 = new Vector3(0, -1.45, 0);
+    let bs3 = 1.5;
+    if (!wide) {
+      const top = toWorld(layout.current.servedBottom + 12);
+      const bottom = toWorld(height - 100);
+      const space = Math.max(0.4, top - bottom);
+      const world = Math.min(space / 0.95, (2 * halfW * 0.8) / 2.13);
+      bs3 = world / k;
+      b3 = new Vector3(0, (bottom + (space - world * 0.88) / 2) / k, 0);
+    }
+    const bs = [bs1, wide ? 1.0 : 1.15, bs3];
     const bowlPos = tmp.d.copy(b1).lerp(b2, e).lerp(b3, a);
     const bowlSize = MathUtils.lerp(MathUtils.lerp(bs[0], bs[1], e), bs[2], a);
     if (bowl.current) {
