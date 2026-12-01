@@ -40,6 +40,9 @@ const FALL_BOWL = { x: 0.5, y: 0.7, w: 0.92 }; // the same bowl in the first fra
 // Scroll-scrubbed footage: numbered webp frames in public/story/<name> (phones: <name>-sm).
 const TOSS = { name: "toss", count: 36 }; // the chef's pan flip, 0.6 s to 2.0 s of the clip at 24 fps
 const FALL = { name: "fall", count: 63 }; // the tower falling into the bowl, at 16 fps
+// The floating tower, cut out of its studio backdrop (see-through webp) so it sits on any background; 12 fps,
+// played forwards then backwards on a loop.
+const TOWER = { name: "tower", count: 47, fps: 12 };
 
 // Draws one frame sequence to a canvas at any position between frames (blending the two nearest), loading frames on demand.
 class FrameSequence {
@@ -70,7 +73,8 @@ class FrameSequence {
     }
     return null;
   }
-  draw(canvas: HTMLCanvasElement | null, share: number) {
+  // smooth: blend the two nearest frames (for scroll scrubbing); off for timed playback of see-through frames.
+  draw(canvas: HTMLCanvasElement | null, share: number, smooth = true) {
     if (!canvas || !this.frames.length) return;
     const position = clamp01(share) * (this.spec.count - 1);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -86,8 +90,9 @@ class FrameSequence {
     const first = this.nearest(Math.floor(position));
     if (!ctx || !first || !width) return;
     ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
     ctx.drawImage(first, 0, 0, width, height);
-    const blend = position - Math.floor(position);
+    const blend = smooth ? position - Math.floor(position) : 0;
     const next = this.ready[Math.ceil(position)] ? this.frames[Math.ceil(position)] : null;
     if (blend > 0.02 && next) {
       ctx.globalAlpha = blend;
@@ -170,7 +175,7 @@ export default function TasteStory() {
   const chefVideo = useRef<HTMLVideoElement>(null);
   const tossCanvas = useRef<HTMLCanvasElement>(null);
   const tower = useRef<HTMLDivElement>(null);
-  const towerVideo = useRef<HTMLVideoElement>(null);
+  const towerCanvas = useRef<HTMLCanvasElement>(null);
   const fall = useRef<HTMLDivElement>(null);
   const fallCanvas = useRef<HTMLCanvasElement>(null);
   const labelParts = useRef<{ line: SVGLineElement | null; dot: HTMLSpanElement | null; name: HTMLDivElement | null }[]>(
@@ -224,13 +229,17 @@ export default function TasteStory() {
   // Every frame: place the footage from the four progress numbers, draw the labels, and play only the clips on screen.
   useEffect(() => {
     const toss = new FrameSequence(TOSS);
+    const floating = new FrameSequence(TOWER);
     const falling = new FrameSequence(FALL);
-    // The pan flip is needed first; the fall loads once the page has settled, or as soon as anyone scrolls.
-    const loadFall = () => falling.load();
+    // The pan flip is needed first; the tower and the fall load once the page has settled, or as soon as anyone scrolls.
+    const loadFall = () => {
+      floating.load();
+      falling.load();
+    };
     let later = 0;
     if (!reduced) {
       toss.load();
-      later = window.setTimeout(loadFall, 2500);
+      later = window.setTimeout(loadFall, 1500);
       window.addEventListener("scroll", loadFall, { once: true, passive: true });
     }
     const playing = new Map<HTMLVideoElement, boolean>();
@@ -283,17 +292,15 @@ export default function TasteStory() {
           my = (chef.y + PASTA.y * chef.h - (t.y + oy)) * (1 - k);
         }
         tower.current.style.transform = `translate(${mx + ox * (1 - s)}px, ${my + oy * (1 - s)}px) scale(${s})`;
-        tower.current.style.opacity = `${ease((explode - 0.33) / 0.15) * (1 - ease((assemble - 0.2) / 0.12))}`;
-        // While the spaghetti is still flying out of the pan, the tower clip's bowl stays hidden; it fades up as the tower
-        // settles into place.
-        if (towerVideo.current) {
-          const cut = 74 + 30 * ease((explode - 0.6) / 0.3);
-          const edges = `linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 ${Math.min(93, cut - 8)}%, transparent ${Math.min(100, cut)}%)`;
-          towerVideo.current.style.maskImage = edges;
-          towerVideo.current.style.webkitMaskImage = edges;
+        const shown = ease((explode - 0.33) / 0.15) * (1 - ease((assemble - 0.2) / 0.12));
+        tower.current.style.opacity = `${shown}`;
+        // The floating loop: forwards then backwards, drifting gently (held still when motion is reduced or off screen).
+        if (shown > 0.001) {
+          const span = (TOWER.count - 1) / TOWER.fps;
+          const t = live ? (performance.now() / 1000) % (2 * span) : 0;
+          floating.draw(towerCanvas.current, (t < span ? t : 2 * span - t) / span, false);
         }
       }
-      play(towerVideo.current, live && explode > 0.3 && assemble < 0.32);
 
       // 03: the fall, scrubbed by scroll, ending on the served bowl.
       if (fall.current) fall.current.style.opacity = `${ease((assemble - 0.16) / 0.12)}`;
@@ -460,10 +467,8 @@ export default function TasteStory() {
           {/* 02 The spaghetti tower: right of the welcome on wide screens, below it on phones */}
           <div className="absolute inset-x-0 top-[calc(var(--welcome-bottom,60%)+12px)] bottom-[3svh] flex items-center justify-center [container-type:size] lg:top-24 lg:right-[5%] lg:bottom-[2svh] lg:left-[38%]">
             <div ref={tower} className="relative aspect-[760/836] w-[min(56cqw,calc(100cqh*0.909))] shrink-0 origin-top-left opacity-0 will-change-transform lg:w-[min(62cqw,calc(100cqh*0.909))]">
-              <video ref={towerVideo} className="h-full w-full object-cover" style={SOFT_EDGES} poster="/videos/tower.jpg" muted loop playsInline preload="auto" disablePictureInPicture>
-                <source src="/videos/tower-sm.mp4" type="video/mp4" media="(max-width: 1023px)" />
-                <source src="/videos/tower.mp4" type="video/mp4" />
-              </video>
+              {/* See-through frames: only the pasta and ingredients, no backdrop */}
+              <canvas ref={towerCanvas} className="h-full w-full" />
               {/* Ingredient labels: a dot on the ingredient, a line out to its name beside the clip */}
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible text-brand-deep">
                 {LABEL_SPOTS.map((spot, i) => (
