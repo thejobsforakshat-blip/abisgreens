@@ -1,12 +1,15 @@
 "use client";
 
-// The home page opening: one pinned section that scroll plays like a film, modelled on the reference video.
-//   01 On the storefront photo: the tagline, the banquet and catering enquiry cards, and a forkful twirled out of a bowl of white sauce spaghetti
-//   02 A light panel wipes up: the spaghetti stretches into a labelled spiral beside "Welcome" and "What we do"
-//   03 Everything settles back into the bowl: "Your table is waiting", with the reservation button
-// Words come from src/content.ts; colours are the brand tokens. The 3D lives in StoryScene.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
+// The home page opening: one pinned section that scroll plays like a film, all of it real footage.
+//   01 The tagline and the enquiry cards beside the chef. Scrolling plays his pan flip: the white sauce spaghetti flies up.
+//   02 The flying spaghetti becomes the floating spaghetti tower, its ingredients drifting round it and labelled,
+//      beside "Welcome", as a cream panel wipes up over the chef.
+//   03 Scrolling on drops the tower and its ingredients into a white bowl: "What we do", "Your table is waiting" and the
+//      reservation button.
+// Words come from src/content.ts. The footage (public/videos, public/story) is cropped and graded to one warm cream look.
+// The pan flip and the fall are frame sequences drawn to a canvas, so scroll scrubs them frame by frame both ways.
+// Scroll drives four numbers (intro, explode, labels, assemble); `render` reads them every frame and moves the footage.
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -16,12 +19,8 @@ import { journeys, restaurant, services, story } from "@/content";
 import Enquiries from "../sections/Enquiries";
 import { introDelay } from "../motion/intro";
 import { usePrefersReducedMotion } from "../motion/usePrefersReducedMotion";
-import type { LabelRefs, StoryLayout, StoryProgress } from "./StoryScene";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
-
-// The 3D arrives after the words: its library is large, so it is split off and loaded in the browser only.
-const StoryCanvas = dynamic(() => import("./StoryCanvas"), { ssr: false });
 
 // How far the section stays pinned, as a share of the screen height, and where scene 2 sits in it (for the nav links).
 const PIN = 3.4;
@@ -30,19 +29,96 @@ const SERVED_AT = 0.92; // where the last scene ("What we do") is fully on scree
 
 const eyebrow = "text-xs font-semibold uppercase tracking-[0.3em]";
 
-// Phones get lighter 3D settings (pixel density, shadow detail).
-const smallQuery = "(max-width: 640px)";
-function useSmallScreen() {
-  return useSyncExternalStore(
-    (change) => {
-      const media = window.matchMedia(smallQuery);
-      media.addEventListener("change", change);
-      return () => media.removeEventListener("change", change);
-    },
-    () => window.matchMedia(smallQuery).matches,
-    () => false,
-  );
+type StoryProgress = { intro: number; explode: number; labels: number; assemble: number };
+type Box = { x: number; y: number; w: number; h: number };
+
+// Points in the footage, as shares of each clip's frame.
+const PASTA = { x: 0.41, y: 0.3 }; // the spaghetti at the top of the chef's toss (last toss frame)
+const TOWER_BOWL = { x: 0.479, y: 0.862, w: 0.75 }; // the white bowl under the tower (tower video)
+const FALL_BOWL = { x: 0.5, y: 0.7, w: 0.92 }; // the same bowl in the first frame of the fall
+
+// Scroll-scrubbed footage: numbered webp frames in public/story/<name> (phones: <name>-sm).
+const TOSS = { name: "toss", count: 36 }; // the chef's pan flip, 0.6 s to 2.0 s of the clip at 24 fps
+const FALL = { name: "fall", count: 63 }; // the tower falling into the bowl, at 16 fps
+
+// Draws one frame sequence to a canvas at any position between frames (blending the two nearest), loading frames on demand.
+class FrameSequence {
+  private frames: HTMLImageElement[] = [];
+  private ready: boolean[] = [];
+  private drawn = -1;
+  private dirty = true;
+  constructor(private spec: { name: string; count: number }) {}
+  load() {
+    if (this.frames.length) return;
+    const folder = window.matchMedia("(max-width: 1023px)").matches ? `${this.spec.name}-sm` : this.spec.name;
+    for (let i = 0; i < this.spec.count; i++) {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        this.ready[i] = true;
+        this.dirty = true;
+      };
+      img.src = `/story/${folder}/${String(i).padStart(2, "0")}.webp`;
+      this.frames.push(img);
+    }
+  }
+  // The nearest loaded frame to i, looking backwards first (so a scrub never shows a frame from the future).
+  private nearest(i: number) {
+    for (let d = 0; d < this.spec.count; d++) {
+      if (this.ready[i - d]) return this.frames[i - d];
+      if (this.ready[i + d]) return this.frames[i + d];
+    }
+    return null;
+  }
+  draw(canvas: HTMLCanvasElement | null, share: number) {
+    if (!canvas || !this.frames.length) return;
+    const position = clamp01(share) * (this.spec.count - 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(canvas.clientWidth * dpr);
+    const height = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      this.dirty = true;
+    }
+    if (!this.dirty && Math.abs(position - this.drawn) < 0.01) return;
+    const ctx = canvas.getContext("2d");
+    const first = this.nearest(Math.floor(position));
+    if (!ctx || !first || !width) return;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(first, 0, 0, width, height);
+    const blend = position - Math.floor(position);
+    const next = this.ready[Math.ceil(position)] ? this.frames[Math.ceil(position)] : null;
+    if (blend > 0.02 && next) {
+      ctx.globalAlpha = blend;
+      ctx.drawImage(next, 0, 0, width, height);
+    }
+    this.drawn = position;
+    this.dirty = false;
+  }
 }
+
+// Where each label in content.story.ingredients points in the tower clip (same order), which side its name sits on,
+// and the height of the name (spread out so names never stack).
+const LABEL_SPOTS: { x: number; y: number; side: "left" | "right"; at: number }[] = [
+  { x: 0.6, y: 0.62, side: "right", at: 0.75 }, // spaghetti
+  { x: 0.47, y: 0.33, side: "right", at: 0.4 }, // creamy white sauce
+  { x: 0.2, y: 0.3, side: "left", at: 0.22 }, // cherry tomato
+  { x: 0.75, y: 0.3, side: "right", at: 0.19 }, // basil
+  { x: 0.83, y: 0.5, side: "right", at: 0.58 }, // mushroom
+  { x: 0.15, y: 0.51, side: "left", at: 0.64 }, // parmesan
+  { x: 0.36, y: 0.56, side: "left", at: 0.42 }, // herbs and pepper flecks
+];
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (v: number) => {
+  const x = clamp01(v);
+  return x * x * (3 - 2 * x);
+};
+
+// Each clip fades out at its edges into the backdrop.
+const feather = (mask: string): React.CSSProperties => ({ maskImage: mask, WebkitMaskImage: mask, maskComposite: "intersect", WebkitMaskComposite: "source-in" });
+const SOFT_EDGES = feather("linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 93%, transparent)");
 
 // One "What we do" card.
 function ServiceCard({ service, fade }: { service: (typeof services)[number]; fade: Record<string, string> }) {
@@ -86,28 +162,48 @@ function Welcome({ animated }: { animated: boolean }) {
 export default function TasteStory() {
   const root = useRef<HTMLElement>(null);
   const progress = useRef<StoryProgress>({ intro: 0, explode: 0, labels: 0, assemble: 0 });
-  const layout = useRef<StoryLayout>({ tossBottom: 520, welcomeBottom: 420, servedBottom: 360, servedFootTop: 640 });
   const tossWords = useRef<HTMLDivElement>(null);
   const welcomeWords = useRef<HTMLDivElement>(null);
   const servedWords = useRef<HTMLUListElement>(null);
   const servedFoot = useRef<HTMLDivElement>(null);
+  const chefFrame = useRef<HTMLDivElement>(null);
+  const chefVideo = useRef<HTMLVideoElement>(null);
+  const tossCanvas = useRef<HTMLCanvasElement>(null);
+  const tower = useRef<HTMLDivElement>(null);
+  const towerVideo = useRef<HTMLVideoElement>(null);
+  const fall = useRef<HTMLDivElement>(null);
+  const fallCanvas = useRef<HTMLCanvasElement>(null);
+  const labelParts = useRef<{ line: SVGLineElement | null; dot: HTMLSpanElement | null; name: HTMLDivElement | null }[]>(
+    story.ingredients.map(() => ({ line: null, dot: null, name: null })),
+  );
+  // Layout positions (px from the section's top left), unaffected by the scroll animation.
+  const layout = useRef<{ chef: Box; tower: Box; fall: Box }>({ chef: { x: 0, y: 0, w: 0, h: 0 }, tower: { x: 0, y: 0, w: 0, h: 0 }, fall: { x: 0, y: 0, w: 0, h: 0 } });
+  const visible = useRef(true);
+  const reduced = usePrefersReducedMotion();
 
-  // Measure where the words end (layout positions, unaffected by the scroll animation) whenever the size changes.
+  // Measure where the words end and where the clips sit whenever the size changes. The scene 2 and 3 clips fit in the
+  // space the words leave (CSS variables), so those are set first.
   useEffect(() => {
     const measure = () => {
-      const top = (element: HTMLElement | null) => {
+      const offset = (element: HTMLElement | null): Box => {
+        let x = 0;
         let y = 0;
-        for (let node: HTMLElement | null = element; node && node !== root.current; node = node.offsetParent as HTMLElement | null) y += node.offsetTop;
-        return y;
+        for (let node: HTMLElement | null = element; node && node !== root.current; node = node.offsetParent as HTMLElement | null) {
+          x += node.offsetLeft;
+          y += node.offsetTop;
+        }
+        return { x, y, w: element?.offsetWidth ?? 0, h: element?.offsetHeight ?? 0 };
       };
-      const bottom = (element: HTMLElement | null) => top(element) + (element?.offsetHeight ?? 0);
-      layout.current = {
-        tossBottom: bottom(tossWords.current),
-        welcomeBottom: bottom(welcomeWords.current),
-        servedBottom: bottom(servedWords.current),
-        servedFootTop: top(servedFoot.current),
+      const bottom = (element: HTMLElement | null) => {
+        const box = offset(element);
+        return box.y + box.h;
       };
-      root.current!.style.setProperty("--split", `${layout.current.tossBottom + 20}px`);
+      const style = root.current!.style;
+      style.setProperty("--split", `${bottom(tossWords.current) + 20}px`);
+      style.setProperty("--welcome-bottom", `${bottom(welcomeWords.current)}px`);
+      style.setProperty("--served-bottom", `${bottom(servedWords.current)}px`);
+      style.setProperty("--served-foot", `${offset(servedFoot.current).y}px`);
+      layout.current = { chef: offset(chefFrame.current), tower: offset(tower.current), fall: offset(fall.current) };
     };
     measure();
     // Headings change height once the web fonts arrive, so measure again then.
@@ -116,23 +212,122 @@ export default function TasteStory() {
     observer.observe(root.current!);
     return () => observer.disconnect();
   }, []);
-  const labels = useRef<LabelRefs>(story.ingredients.map(() => ({ box: null, line: null, dot: null })));
-  const [visible, setVisible] = useState(true);
-  const reduced = usePrefersReducedMotion();
-  const small = useSmallScreen();
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => {
+      visible.current = entry.isIntersecting;
+    });
     observer.observe(root.current!);
     return () => observer.disconnect();
   }, []);
+
+  // Every frame: place the footage from the four progress numbers, draw the labels, and play only the clips on screen.
+  useEffect(() => {
+    const toss = new FrameSequence(TOSS);
+    const falling = new FrameSequence(FALL);
+    // The pan flip is needed first; the fall loads once the page has settled, or as soon as anyone scrolls.
+    const loadFall = () => falling.load();
+    let later = 0;
+    if (!reduced) {
+      toss.load();
+      later = window.setTimeout(loadFall, 2500);
+      window.addEventListener("scroll", loadFall, { once: true, passive: true });
+    }
+    const playing = new Map<HTMLVideoElement, boolean>();
+    const play = (video: HTMLVideoElement | null, on: boolean) => {
+      if (!video || playing.get(video) === on) return;
+      playing.set(video, on);
+      if (on) video.play().catch(() => playing.delete(video));
+      else video.pause();
+    };
+    const render = () => {
+      const { explode, labels, assemble } = progress.current;
+      const { chef, tower: t, fall: d } = layout.current;
+      const live = visible.current && !reduced;
+
+      // 01: before scrolling the chef stands ready (a short loop); scrolling plays his pan flip frame by frame.
+      play(chefVideo.current, live && explode <= 0);
+      if (tossCanvas.current) {
+        tossCanvas.current.style.opacity = `${clamp01(explode / 0.02)}`;
+        if (explode > 0) toss.draw(tossCanvas.current, explode / 0.42);
+      }
+      // The camera eases in on the spaghetti as it flies.
+      if (chefFrame.current) {
+        const push = ease((explode - 0.25) / 0.45);
+        chefFrame.current.style.transformOrigin = `${PASTA.x * 100}% ${PASTA.y * 100}%`;
+        chefFrame.current.style.transform = `scale(${1 + 0.1 * push})`;
+      }
+
+      // The tower: grows out of the flying spaghetti into its place, then comes down onto the bowl of the fall.
+      // Transforms use a top-left origin: scale s about a point o, plus a move m, is translate(m + o(1 - s)) scale(s).
+      if (tower.current) {
+        let s: number;
+        let mx: number;
+        let my: number;
+        let ox: number;
+        let oy: number;
+        if (assemble > 0) {
+          const k = ease(assemble / 0.3);
+          const target = (FALL_BOWL.w * d.w) / (TOWER_BOWL.w * t.w);
+          s = 1 + (target - 1) * k;
+          ox = TOWER_BOWL.x * t.w;
+          oy = TOWER_BOWL.y * t.h;
+          mx = (d.x + FALL_BOWL.x * d.w - (t.x + ox)) * k;
+          my = (d.y + FALL_BOWL.y * d.h - (t.y + oy)) * k;
+        } else {
+          const k = ease((explode - 0.33) / 0.47);
+          s = 0.35 + 0.65 * k;
+          ox = t.w / 2;
+          oy = t.h * 0.4;
+          mx = (chef.x + PASTA.x * chef.w - (t.x + ox)) * (1 - k);
+          my = (chef.y + PASTA.y * chef.h - (t.y + oy)) * (1 - k);
+        }
+        tower.current.style.transform = `translate(${mx + ox * (1 - s)}px, ${my + oy * (1 - s)}px) scale(${s})`;
+        tower.current.style.opacity = `${ease((explode - 0.33) / 0.15) * (1 - ease((assemble - 0.2) / 0.12))}`;
+        // While the spaghetti is still flying out of the pan, the tower clip's bowl stays hidden; it fades up as the tower
+        // settles into place.
+        if (towerVideo.current) {
+          const cut = 74 + 30 * ease((explode - 0.6) / 0.3);
+          const edges = `linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 ${Math.min(93, cut - 8)}%, transparent ${Math.min(100, cut)}%)`;
+          towerVideo.current.style.maskImage = edges;
+          towerVideo.current.style.webkitMaskImage = edges;
+        }
+      }
+      play(towerVideo.current, live && explode > 0.3 && assemble < 0.32);
+
+      // 03: the fall, scrubbed by scroll, ending on the served bowl.
+      if (fall.current) fall.current.style.opacity = `${ease((assemble - 0.16) / 0.12)}`;
+      if (assemble > 0.1) falling.draw(fallCanvas.current, (assemble - 0.2) / 0.8);
+
+      // Labels: a line grows from each ingredient out to its name, one after another.
+      labelParts.current.forEach((part, j) => {
+        const spot = LABEL_SPOTS[j];
+        if (!part.line || !part.dot || !part.name || !spot) return;
+        const shown = clamp01(labels * (1 + LABEL_SPOTS.length * 0.1) - j * 0.1);
+        const end = spot.side === "left" ? -4 : 104;
+        part.line.setAttribute("x2", `${spot.x * 100 + (end - spot.x * 100) * shown}`);
+        part.line.setAttribute("y2", `${(spot.y + (spot.at - spot.y) * shown) * 100}`);
+        part.line.style.opacity = `${shown > 0.01 ? 1 : 0}`;
+        part.dot.style.opacity = `${ease(shown / 0.2)}`;
+        part.name.style.opacity = `${ease((shown - 0.6) / 0.4)}`;
+      });
+    };
+    gsap.ticker.add(render);
+    return () => {
+      gsap.ticker.remove(render);
+      window.clearTimeout(later);
+      window.removeEventListener("scroll", loadFall);
+      playing.forEach((_, video) => video.pause());
+    };
+  }, [reduced]);
 
   useGSAP(
     () => {
       const p = progress.current;
       const q = gsap.utils.selector(root);
 
-      // Reduced motion: no pin, no scrub. Scene 1 stays as it is; the welcome text follows as a normal section.
+      // Reduced motion: no pin, no scrub. Scene 1 stays as it is (the chef's first frame); the welcome text follows as a
+      // normal section.
       if (reduced) {
         Object.assign(p, { intro: 1, explode: 0, labels: 0, assemble: 0 });
         return;
@@ -172,22 +367,31 @@ export default function TasteStory() {
       gsap
         .timeline({
           defaults: { ease: "none" },
-          scrollTrigger: { trigger: root.current, start: "top top", end: `+=${PIN * 100}%`, pin: true, scrub: 1, anticipatePin: 1 },
+          scrollTrigger: {
+            trigger: root.current,
+            start: "top top",
+            end: `+=${PIN * 100}%`,
+            pin: true,
+            scrub: 1,
+            anticipatePin: 1,
+          },
         })
         .to({}, { duration: 1 })
-        // 01 → 02: the light panel wipes up, scene 1 lifts away, the twirl stretches into a spiral.
-        .to(q("[data-scene=toss]"), { yPercent: -30, autoAlpha: 0, duration: 1.2, ease: "power2.in" }, 1)
-        .to(q("[data-panel=second]"), { yPercent: 0, duration: 2, ease: "power2.inOut" }, 1)
-        .to(p, { explode: 1, duration: 2.6, ease: "power1.inOut" }, 1.6)
+        // 01: the first scroll plays the pan flip (explode 0 → 0.42) while scene 1's words lift away.
+        // 01 → 02: the flying spaghetti becomes the tower (explode 0.33 → 0.8) as the cream panel wipes up over the chef.
+        // (On phones the words sit above the chef, so they stay a little longer, until the cream panel is on its way.)
+        .to(q("[data-scene=toss]"), { yPercent: -30, autoAlpha: 0, duration: 1.1, ease: "power2.in" }, window.matchMedia("(max-width: 1023px)").matches ? 1.1 : 0.45)
+        .to(q("[data-panel=second]"), { yPercent: 0, duration: 2.1, ease: "power2.inOut" }, 1.5)
+        .to(p, { explode: 1, duration: 3.1 }, 0.3)
         .to(q("[data-fade=ballet]"), { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.12 }, 2.8)
         .to(balletLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 2.9)
         .to(p, { labels: 1, duration: 1.4 }, 3.6)
-        // Hold on the welcome and the spiral, then clear them.
+        // Hold on the welcome and the labelled tower, then clear them.
         .to(p, { labels: 0, duration: 0.8 }, 5.8)
         .to(balletLines, { yPercent: -OUT, duration: 0.7, stagger: 0.06, ease: "power2.in" }, 6)
         .to(q("[data-fade=ballet]"), { autoAlpha: 0, duration: 0.5 }, 6)
-        // 02 → 03: everything drops back into the bowl.
-        .to(p, { assemble: 1, duration: 2.2, ease: "power2.inOut" }, 6.3)
+        // 02 → 03: the tower comes down onto the bowl and the fall plays, frame by frame, into the served dish.
+        .to(p, { assemble: 1, duration: 2.2 }, 6.3)
         .to(q("[data-fade=plate]"), { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, 7.4)
         .to(plateLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 7.5)
         .to(q("[data-cta=plate]"), { autoAlpha: 1, y: 0, duration: 0.6 }, 8.5)
@@ -224,66 +428,95 @@ export default function TasteStory() {
       )}
 
       <section ref={root} id="top" aria-label={restaurant.name} className="relative h-svh min-h-[36rem] overflow-hidden bg-white">
-        {/* Scene 1 background: white behind the words, a light brand-green gradient behind the dish.
-            Wide screens split left / right at the middle; phones split top / bottom where the words end (--split). */}
+        {/* Scene 1 background: white behind the words; the chef footage beside them on a cream backdrop matched to the clip,
+            its edges feathered into it. Wide screens: the cream fades in from white beside the words; phones split
+            top / bottom where the words end (--split). */}
         <div data-panel="first" aria-hidden="true" className="absolute inset-0 bg-white">
-          <div className="absolute inset-x-0 top-(--split,60%) bottom-0 bg-[radial-gradient(70%_60%_at_55%_55%,#ffffff_0%,transparent_60%),linear-gradient(165deg,#eef8e4_0%,#d6efbf_55%,#b9e392_100%)] lg:inset-y-0 lg:top-0 lg:left-1/2">
-            <div className="absolute inset-0 bg-[radial-gradient(45%_40%_at_50%_62%,rgb(100_188_31/0.18),transparent_70%)]" />
+          <div className="absolute inset-x-0 top-(--split,60%) bottom-0 flex items-center justify-end overflow-hidden bg-[radial-gradient(85%_70%_at_62%_45%,#ece7dc_0%,#e4dfd3_55%,#d6d0c3_100%)] [container-type:size] lg:inset-y-0 lg:top-0 lg:left-[38%] lg:[mask-image:linear-gradient(to_right,transparent,#000_16%)]">
+            <div
+              ref={chefFrame}
+              className="relative mr-[-4cqw] aspect-[1100/720] w-[min(118cqw,180cqh)] shrink-0 overflow-hidden will-change-transform lg:mt-[10cqh] lg:mr-0 lg:w-[min(100cqw,158cqh)]"
+              style={feather("linear-gradient(to right, transparent, #000 16%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent)")}
+            >
+              <video ref={chefVideo} className="h-full w-full object-cover" poster="/videos/chef-idle.webp" muted loop playsInline preload="auto" disablePictureInPicture>
+                <source src="/videos/chef-idle-sm.mp4" type="video/mp4" media="(max-width: 1023px)" />
+                <source src="/videos/chef-idle.mp4" type="video/mp4" />
+              </video>
+              {/* The pan flip, scrubbed by scroll */}
+              <canvas ref={tossCanvas} className="absolute inset-0 h-full w-full opacity-0" />
+            </div>
           </div>
         </div>
-        {/* Scenes 2 and 3 background: the brand's light green, with a soft leaf glow */}
-        <div
-          data-panel="second"
-          aria-hidden="true"
-          className="absolute inset-0 translate-y-full bg-surface bg-[radial-gradient(60%_55%_at_70%_45%,rgb(177_226_140/0.35),transparent_70%)]"
-        >
+        {/* Scenes 2 and 3 background: the same warm cream studio as the footage */}
+        <div data-panel="second" aria-hidden="true" className="absolute inset-0 translate-y-full bg-[#ebe6da] bg-[radial-gradient(70%_60%_at_60%_45%,#f1ede3_0%,#ebe6da_55%,#ddd7c9_100%)]">
           {/* The liquid top edge; its shape is redrawn every frame while the panel moves */}
-          <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-full h-20 w-full text-surface">
+          <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-full h-20 w-full text-[#ebe6da]">
             <path data-liquid-edge d="M0,80 L100,80 Z" fill="currentColor" />
           </svg>
         </div>
 
-        {/* 3D, between the backgrounds and the words. It never takes the pointer, so scrolling always works. */}
+        {/* Scenes 2 and 3 footage, between the backgrounds and the words. Never takes the pointer, so scrolling always works. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
-          <StoryCanvas progress={progress} labels={labels} layout={layout} visible={visible} small={small} />
-        </div>
-
-        {/* Ingredient labels: positioned every frame by StoryScene */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 text-foreground">
-          <svg className="absolute inset-0 h-full w-full overflow-visible text-brand-deep">
-            {story.ingredients.map((name, i) => (
-              <g key={name}>
-                <line
-                  ref={(line) => {
-                    labels.current[i].line = line;
-                  }}
-                  stroke="currentColor"
-                  strokeWidth="1"
-                  style={{ opacity: 0 }}
-                />
-                <circle
+          {/* 02 The spaghetti tower: right of the welcome on wide screens, below it on phones */}
+          <div className="absolute inset-x-0 top-[calc(var(--welcome-bottom,60%)+12px)] bottom-[3svh] flex items-center justify-center [container-type:size] lg:top-24 lg:right-[5%] lg:bottom-[2svh] lg:left-[38%]">
+            <div ref={tower} className="relative aspect-[760/836] w-[min(56cqw,calc(100cqh*0.909))] shrink-0 origin-top-left opacity-0 will-change-transform lg:w-[min(62cqw,calc(100cqh*0.909))]">
+              <video ref={towerVideo} className="h-full w-full object-cover" style={SOFT_EDGES} poster="/videos/tower.jpg" muted loop playsInline preload="auto" disablePictureInPicture>
+                <source src="/videos/tower-sm.mp4" type="video/mp4" media="(max-width: 1023px)" />
+                <source src="/videos/tower.mp4" type="video/mp4" />
+              </video>
+              {/* Ingredient labels: a dot on the ingredient, a line out to its name beside the clip */}
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible text-brand-deep">
+                {LABEL_SPOTS.map((spot, i) => (
+                  <line
+                    key={i}
+                    ref={(line) => {
+                      labelParts.current[i].line = line;
+                    }}
+                    x1={spot.x * 100}
+                    y1={spot.y * 100}
+                    x2={spot.x * 100}
+                    y2={spot.y * 100}
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
+                    style={{ opacity: 0 }}
+                  />
+                ))}
+              </svg>
+              {LABEL_SPOTS.map((spot, i) => (
+                <span
+                  key={i}
                   ref={(dot) => {
-                    labels.current[i].dot = dot;
+                    labelParts.current[i].dot = dot;
                   }}
-                  r="2.5"
-                  fill="currentColor"
-                  style={{ opacity: 0 }}
+                  className="absolute size-[5px] -translate-1/2 rounded-full bg-brand-deep ring-2 ring-white/70"
+                  style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, opacity: 0 }}
                 />
-              </g>
-            ))}
-          </svg>
-          {story.ingredients.map((name, i) => (
-            <div
-              key={name}
-              ref={(box) => {
-                labels.current[i].box = box;
-              }}
-              className="absolute top-0 left-0 pb-1 font-display text-xs whitespace-nowrap italic sm:text-base"
-              style={{ opacity: 0 }}
-            >
-              {name}
+              ))}
+              {story.ingredients.map((name, i) => {
+                const spot = LABEL_SPOTS[i];
+                if (!spot) return null;
+                return (
+                  <div
+                    key={name}
+                    ref={(box) => {
+                      labelParts.current[i].name = box;
+                    }}
+                    className={`absolute max-w-[20vw] -translate-y-full pb-1 font-display text-[11px] leading-tight text-foreground italic min-[400px]:text-xs sm:max-w-none sm:text-base sm:whitespace-nowrap ${spot.side === "left" ? "-translate-x-full text-right" : "text-left"}`}
+                    style={{ left: `${spot.side === "left" ? -4 : 104}%`, top: `${spot.at * 100}%`, opacity: 0 }}
+                  >
+                    {name}
+                  </div>
+                );
+              })}
             </div>
-          ))}
+          </div>
+          {/* 03 The fall into the bowl, in the space between "What we do" and "Your table is waiting" */}
+          <div className="absolute inset-x-0 top-[calc(var(--served-bottom,40%)+10px)] flex h-[calc(var(--served-foot,80%)-var(--served-bottom,40%)-20px)] items-center justify-center [container-type:size]">
+            <div ref={fall} className="aspect-[1228/1080] w-[min(92cqw,calc(100cqh*1.137))] shrink-0 opacity-0 lg:w-[min(50cqw,calc(100cqh*1.137))]" style={SOFT_EDGES}>
+              <canvas ref={fallCanvas} className="h-full w-full" />
+            </div>
+          </div>
         </div>
         <p className="sr-only">
           {story.dish}: {story.ingredients.join(", ")}.

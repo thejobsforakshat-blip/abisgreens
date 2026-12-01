@@ -134,18 +134,8 @@ export const story = {
   welcome: { eyebrow: "Welcome", title: "Good food, under one green roof", servicesTitle: "What we do" },
   ballet: { eyebrow: "The ingredient ballet" },
   plate: { title: "Your table is waiting.", cta: "Reserve a table" },
-  // Each label points at one ingredient in the 3D spiral (same order as LABEL_ANCHORS in StoryScene).
-  ingredients: [
-    "Spaghetti",
-    "Creamy white sauce",
-    "Garlic, finely minced",
-    "Bell peppers",
-    "Broccoli florets",
-    "Sweet corn",
-    "Mushrooms",
-    "Chilli flakes & oregano",
-    "Black pepper & salt",
-  ],
+  // Each label points at one ingredient in the spaghetti tower footage (same order as LABEL_SPOTS in TasteStory).
+  ingredients: ["Spaghetti", "Creamy white sauce", "Cherry tomatoes", "Fresh basil", "Mushrooms", "Parmesan", "Herbs & black pepper"],
 };
 
 // The Instagram ribbon above the footer: the restaurant's account.
