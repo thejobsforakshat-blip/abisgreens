@@ -82,6 +82,22 @@ body {
   }
 }
 
+/* The enquiry form rising from the bottom of a phone screen. */
+/* Keyboard focus: a clear brand-green ring, shown only for keyboard use (not on mouse clicks). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 3px;
+}
+.on-dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--brand);
+}
+
+@keyframes sheet-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
 @keyframes pop {
   from {
     opacity: 0;

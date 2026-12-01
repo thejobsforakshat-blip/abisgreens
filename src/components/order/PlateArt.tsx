@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { plateFor } from "./plates";
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -11,6 +12,7 @@ const ring = (count: number, radius: number, offset = 0) =>
 
 // A top-down drawing of the dish, used until real photos are available.
 export default function PlateArt({ name, className = "", rim = false }: { name: string; className?: string; rim?: boolean }) {
+  const rimId = `gold-rim-${useId().replace(/:/g, "")}`;
   const { shape, colors } = plateFor(name);
   const color = (i: number) => colors[i % colors.length];
   const bowl = shape === "curd" || shape === "soup";
@@ -20,14 +22,14 @@ export default function PlateArt({ name, className = "", rim = false }: { name: 
       <circle cx="50" cy="51.5" r="47" fill="#000" opacity="0.14" />
       {rim && (
         <defs>
-          <linearGradient id="gold-rim" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={rimId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#fff1b8" />
             <stop offset="0.45" stopColor="#c9a03c" />
             <stop offset="1" stopColor="#8a6418" />
           </linearGradient>
         </defs>
       )}
-      <circle cx="50" cy="50" r="47" fill="#ffffff" stroke={rim ? "url(#gold-rim)" : "#e3e6df"} strokeWidth={rim ? 1.6 : 1} />
+      <circle cx="50" cy="50" r="47" fill="#ffffff" stroke={rim ? `url(#${rimId})` : "#e3e6df"} strokeWidth={rim ? 1.6 : 1} />
       <circle cx="50" cy="50" r={bowl ? 37 : 39} fill={bowl ? color(0) : "#f6f5ef"} stroke={bowl ? "#d7dbd2" : "none"} strokeWidth="4" />
 
       {shape === "soup" && (

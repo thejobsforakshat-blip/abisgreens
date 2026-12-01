@@ -50,7 +50,7 @@ export default function SiteNav() {
   };
 
   const group = (items: typeof links, align: string) => (
-    <ul className={`hidden items-center gap-6 text-sm font-medium md:flex lg:gap-8 ${align}`}>
+    <ul className={`hidden items-center gap-5 text-sm font-medium whitespace-nowrap md:flex lg:gap-8 ${align}`}>
       {items.map((link) => (
         <li key={link.href}>{item(link, "nav-link")}</li>
       ))}

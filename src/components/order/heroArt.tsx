@@ -1,3 +1,4 @@
+import { useId } from "react";
 import Image from "next/image";
 
 // Drawn table props for the carousel hero: marble ring, greens, salad, pizza and gold spoons.
@@ -100,17 +101,18 @@ export function Pizza({ className }: { className: string }) {
 }
 
 export function Spoon({ className }: { className: string }) {
+  const gold = `gold-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 40 160" aria-hidden="true" className={className}>
       <defs>
-        <linearGradient id="gold" x1="0" x2="1">
+        <linearGradient id={gold} x1="0" x2="1">
           <stop offset="0" stopColor="#9c7420" />
           <stop offset="0.45" stopColor="#ffe9a3" />
           <stop offset="1" stopColor="#b98a2b" />
         </linearGradient>
       </defs>
-      <path d="M17 52h6l3 90c0 8-12 8-12 0Z" fill="url(#gold)" />
-      <ellipse cx="20" cy="30" rx="17" ry="28" fill="url(#gold)" />
+      <path d="M17 52h6l3 90c0 8-12 8-12 0Z" fill={`url(#${gold})`} />
+      <ellipse cx="20" cy="30" rx="17" ry="28" fill={`url(#${gold})`} />
       <ellipse cx="20" cy="30" rx="11" ry="21" fill="#000" opacity="0.1" />
     </svg>
   );

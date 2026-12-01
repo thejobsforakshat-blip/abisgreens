@@ -8,8 +8,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Canvas } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
@@ -22,13 +20,15 @@ import type { LabelRefs, StoryLayout, StoryProgress } from "./StoryScene";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 
-const StoryScene = dynamic(() => import("./StoryScene"), { ssr: false });
+// The 3D arrives after the words: its library is large, so it is split off and loaded in the browser only.
+const StoryCanvas = dynamic(() => import("./StoryCanvas"), { ssr: false });
 
 // How far the section stays pinned, as a share of the screen height, and where scene 2 sits in it (for the nav links).
 const PIN = 3.4;
 const WELCOME_AT = 0.47;
+const SERVED_AT = 0.92; // where the last scene ("What we do") is fully on screen
 
-const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.32em]";
+const eyebrow = "text-xs font-semibold uppercase tracking-[0.3em]";
 
 // Phones get lighter 3D settings (pixel density, shadow detail).
 const smallQuery = "(max-width: 640px)";
@@ -219,7 +219,7 @@ export default function TasteStory() {
       {!reduced && (
         <>
           <span id="about" aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `calc(${WELCOME_AT * PIN * 100}svh + 112px)` }} />
-          <span id="services" aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `calc(${WELCOME_AT * PIN * 100}svh + 112px)` }} />
+          <span id="services" aria-hidden="true" className="pointer-events-none absolute left-0 h-px w-px" style={{ top: `calc(${SERVED_AT * PIN * 100}svh + 112px)` }} />
         </>
       )}
 
@@ -245,39 +245,7 @@ export default function TasteStory() {
 
         {/* 3D, between the backgrounds and the words. It never takes the pointer, so scrolling always works. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
-          <Canvas
-            dpr={[1, small ? 1.5 : 2]}
-            shadows
-            gl={{ toneMappingExposure: 1.05 }}
-            camera={{ position: [0, 0.9, 7.5], fov: 35 }}
-            frameloop={visible ? "always" : "never"}
-            onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
-          >
-            {/* A food-photography setup: warm soft key from above-front casting shadows, cool fill, green-tinted rim. */}
-            <ambientLight intensity={0.25} />
-            <spotLight
-              position={[2.5, 6, 4.5]}
-              angle={0.5}
-              penumbra={1}
-              intensity={120}
-              color="#fff1dc"
-              castShadow
-              shadow-mapSize={small ? [1024, 1024] : [2048, 2048]}
-              shadow-bias={-0.0004}
-              shadow-normalBias={0.02}
-            />
-            <directionalLight position={[-5, 2.5, 3]} intensity={0.6} color="#e8f0ff" />
-            <directionalLight position={[-2, 3, -5]} intensity={1.4} color="#d9f2c2" />
-            {/* Soft boxes all round, so the glazed bowl and glossy sauce have something bright to reflect */}
-            <Environment resolution={256}>
-              <Lightformer form="rect" intensity={3} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} color="#fff6ea" />
-              <Lightformer form="rect" intensity={1.6} position={[-5, 1.5, 1]} rotation-y={Math.PI / 2} scale={[5, 3, 1]} color="#ffffff" />
-              <Lightformer form="rect" intensity={1.2} position={[5, 1, 0]} rotation-y={-Math.PI / 2} scale={[5, 3, 1]} color="#fff2df" />
-              <Lightformer form="rect" intensity={0.8} position={[0, 1, -5]} scale={[8, 3, 1]} color="#cfe9b8" />
-              <Lightformer form="ring" intensity={1.5} position={[2, 3, 5]} scale={2} color="#ffffff" />
-            </Environment>
-            <StoryScene progress={progress} labels={labels} layout={layout} />
-          </Canvas>
+          <StoryCanvas progress={progress} labels={labels} layout={layout} visible={visible} small={small} />
         </div>
 
         {/* Ingredient labels: positioned every frame by StoryScene */}

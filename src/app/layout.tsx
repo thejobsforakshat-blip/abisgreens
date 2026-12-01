@@ -28,6 +28,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Preloader />
         <SmoothScroll />
+        {/* First thing a keyboard user reaches: jumps past the header straight to the page content. */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-foreground focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-background"
+        >
+          Skip to content
+        </a>
         <SiteNav />
         {children}
         <Footer />

@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { menu, restaurant } from "@/content";
 import { usePrefersReducedMotion } from "../motion/usePrefersReducedMotion";
 import Basket, { type Flight } from "./Basket";
+import { getCart, getServerCart, subscribeCart, updateCart } from "./cartStore";
 import FlavourHero from "./FlavourHero";
 import PlateArt from "./PlateArt";
 
@@ -14,7 +15,7 @@ const stepper = "h-8 w-8 rounded-full border border-foreground/20 font-semibold 
 
 // Nothing is sent from this page: the order goes to the restaurant only when the guest texts or calls.
 export default function OrderExperience() {
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const cart = useSyncExternalStore(subscribeCart, getCart, getServerCart);
   const [flights, setFlights] = useState<Flight[]>([]);
   const basketIcon = useRef<HTMLSpanElement>(null);
   const flightId = useRef(0);
@@ -27,7 +28,7 @@ export default function OrderExperience() {
   const number = `+91${restaurant.deliveryPhones[0]}`;
 
   function change(name: string, by: number) {
-    setCart((current) => {
+    updateCart((current) => {
       const quantity = Math.min(MAX, Math.max(0, (current[name] ?? 0) + by));
       const next = { ...current, [name]: quantity };
       if (!quantity) delete next[name];

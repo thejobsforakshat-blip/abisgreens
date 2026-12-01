@@ -42,7 +42,7 @@ export default function MenuPanel({ course, onCourse, active, cart, onShow, onAd
             type="button"
             aria-pressed={index === course}
             onClick={() => onCourse(index)}
-            className="relative min-h-11 rounded-full px-2 text-[11px] leading-tight font-semibold transition-colors aria-pressed:text-background"
+            className="relative min-h-11 rounded-full px-2 text-xs leading-tight font-semibold transition-colors aria-pressed:text-background"
           >
             {group.course}
           </button>
@@ -83,7 +83,7 @@ export default function MenuPanel({ course, onCourse, active, cart, onShow, onAd
         })}
       </ul>
 
-      <p className="mt-2 px-1 text-[11px] leading-4 text-muted">Drawings, not photos. Ingredients follow the menu wording: ask about allergies.</p>
+      <p className="mt-2 px-1 text-xs leading-4 text-muted">Drawings, not photos. Ingredients follow the menu wording: ask about allergies.</p>
     </aside>
   );
 }

@@ -8,7 +8,8 @@ export const restaurant = {
   about:
     "Abis Greens brings fine dining, a cafe, banquets and catering together under one roof at Raipur Naka, Rajnandgaon. Come in for a relaxed meal, host your celebration with us, or have it delivered home.",
   address: ["Raipur Naka, Behind Reliance Petrol Pump,", "Rajnandgaon, Chhattisgarh"],
-  phones: ["9755550909", "9098781697"],
+  // The third number is the one printed on the restaurant's own posters.
+  phones: ["9755550909", "9098781697", "7470752038"],
   deliveryPhones: ["7000235292", "9755550909"],
 };
 
@@ -121,7 +122,7 @@ export const gallery = {
     { src: "/images/dining-room.png", alt: "The fine dining room with wooden tables and round mirrors" },
   ],
   posters: [
-    { src: "/images/bun-maska.png", alt: "Bun maska with chai and coffee: complimentary bun maska offer poster" },
+    { src: "/images/insta/bun-maska-chai.png", alt: "Simply Buntastic: complimentary bun maska with chai" },
     { src: "/images/korean-bun.png", alt: "Korean garlic cream cheese bun, new addition poster" },
   ],
 };

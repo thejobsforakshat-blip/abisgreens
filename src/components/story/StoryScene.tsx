@@ -176,6 +176,7 @@ export default function StoryScene({
   const world = useMemo(() => pieces.map(() => new Vector3()), []);
   const pastaAnchor = useMemo(() => new Vector3(), []);
   const clock = useRef(0);
+  const wideQuery = useMemo(() => window.matchMedia("(min-width: 1024px)"), []);
   const bowl = useRef<Group>(null);
   const hanging = useRef<Group>(null);
   const steam = useRef(0);
@@ -206,8 +207,9 @@ export default function StoryScene({
     const { intro, explode, labels: labelsIn, assemble } = progress.current;
     const { width, height } = state.size;
     const aspect = width / height;
-    // "Wide" follows the page layout: from 1024 px the words sit on the left and the food on the right.
-    const wide = width >= 1024;
+    // "Wide" follows the page layout exactly: the same media query the CSS uses (it counts the scrollbar,
+    // which the canvas width does not), so the 3D and the words always agree on side-by-side or stacked.
+    const wide = wideQuery.matches;
     // A portrait camera sees little width: scale to fit it. Positions below are in world units, divided by k.
     const k = wide ? 1 : MathUtils.clamp(aspect / 1.25, 0.35, 1);
     root.current?.scale.setScalar(k);
@@ -384,7 +386,7 @@ export default function StoryScene({
       return { j, x, y, labelY: y, left: x < spiralX };
     });
     // Keep labels on the same side at least a line apart, so names never sit on top of each other.
-    const GAP = wide ? 32 : 19;
+    const GAP = wide ? 32 : 24;
     for (const side of [true, false]) {
       const column = placed.filter((item) => item.left === side).sort((p, q) => p.y - q.y);
       for (let n = 1; n < column.length; n++) column[n].labelY = Math.max(column[n].labelY, column[n - 1].labelY + GAP);

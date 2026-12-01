@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { restaurant } from "@/content";
 import Field from "../ui/Field";
 import { tables, type Table } from "./tables";
 
-const input = "w-full rounded-lg border border-foreground/20 bg-background px-3 py-2 text-sm text-foreground";
+// 16px on phones (smaller makes iPhones zoom in when a field is tapped), 14px from tablets up.
+const input = "min-h-11 w-full rounded-lg border border-foreground/20 bg-background px-3 py-2 text-base text-foreground sm:text-sm";
 
 function today() {
   const now = new Date();
@@ -16,6 +17,14 @@ function today() {
 export default function ReservationSheet({ table, onPick }: { table: Table | undefined; onPick: (id: number) => void }) {
   const [summary, setSummary] = useState<{ tableId: number; text: string } | null>(null);
   const ready = summary && summary.tableId === table?.id;
+  const result = useRef<HTMLDivElement>(null);
+
+  // Once prepared, bring the request (with its Call and Text buttons) into view and give it focus.
+  useEffect(() => {
+    if (!summary) return;
+    result.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    result.current?.focus({ preventScroll: true });
+  }, [summary]);
   const number = `+91${restaurant.phones[0]}`;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -41,7 +50,7 @@ export default function ReservationSheet({ table, onPick }: { table: Table | und
               className="rounded-lg border border-foreground/20 py-1.5 text-sm font-semibold aria-pressed:border-brand aria-pressed:bg-brand"
             >
               {option.id}
-              <span className="block text-[10px] font-normal">{option.seats} seats</span>
+              <span className="block text-xs font-normal">{option.seats} seats</span>
             </button>
           ))}
         </div>
@@ -70,7 +79,7 @@ export default function ReservationSheet({ table, onPick }: { table: Table | und
             </Field>
           </div>
           <Field label="Guests" hint={`1 to ${table.seats}`}>
-            <input name="guests" type="number" required min={1} max={table.seats} className={input} />
+            <input name="guests" type="number" required min={1} max={table.seats} inputMode="numeric" className={input} />
           </Field>
           <button type="submit" className="bg-leaf-button w-full rounded-full py-2.5 text-sm font-semibold">
             Prepare my request
@@ -79,7 +88,7 @@ export default function ReservationSheet({ table, onPick }: { table: Table | und
       )}
 
       {ready && (
-        <div role="status" className="rounded-xl bg-surface p-4 text-sm">
+        <div ref={result} tabIndex={-1} role="status" className="scroll-mb-4 rounded-xl bg-surface p-4 text-sm outline-none">
           <p className="font-semibold">Not booked yet</p>
           <p className="mt-1 text-muted">Call or text the restaurant to confirm this request.</p>
           <p className="mt-2">{summary.text}</p>

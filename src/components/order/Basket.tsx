@@ -66,7 +66,7 @@ export default function Basket({ count, total, flights, onLanded, icon }: Props)
           </span>
         </span>
         <span className="flex flex-col leading-tight">
-          <span className="text-[11px] tracking-[0.2em] text-background/70 uppercase">Your order</span>
+          <span className="text-xs tracking-[0.18em] text-background/70 uppercase">Your order</span>
           <Counter value={total} prefix="₹" locale="en-IN" fontSize={18} fontWeight={600} className="font-display" />
         </span>
         <span aria-hidden="true" className="ml-auto pl-3 text-sm font-semibold">

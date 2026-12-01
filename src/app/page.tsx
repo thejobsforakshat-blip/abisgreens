@@ -6,7 +6,7 @@ import TasteStory from "@/components/story/TasteStory";
 
 export default function Home() {
   return (
-    <main>
+    <main id="main">
       {/* Opening: storefront and booking buttons, then Welcome and What we do beside the ingredient spiral */}
       <TasteStory />
       <Gallery />

@@ -53,7 +53,7 @@ export default function BookingExperience() {
 
   // Phones: the garden takes a fixed share of the screen and the form scrolls below. Wider: side by side.
   return (
-    <main className="flex flex-col pt-24 md:h-svh md:flex-row">
+    <main id="main" className="flex flex-col pt-24 md:h-svh md:flex-row">
       <div
         className="relative h-[58svh] min-h-72 touch-none select-none md:h-auto md:min-h-0 md:flex-1"
         onPointerDown={(event) => (drag.current = { x: event.clientX, y: event.clientY })}
