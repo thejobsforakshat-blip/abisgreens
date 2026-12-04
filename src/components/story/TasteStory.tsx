@@ -23,8 +23,8 @@ import { usePrefersReducedMotion } from "../motion/usePrefersReducedMotion";
 gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);
 
 // How far the section stays pinned, as a share of the screen height, and where scene 2 sits in it (for the nav links).
-const PIN = 3.4;
-const WELCOME_AT = 0.47;
+const PIN = 3.6;
+const WELCOME_AT = 0.5;
 const SERVED_AT = 0.92; // where the last scene ("What we do") is fully on screen
 
 const eyebrow = "text-xs font-semibold uppercase tracking-[0.3em]";
@@ -33,12 +33,15 @@ type StoryProgress = { intro: number; explode: number; labels: number; assemble:
 type Box = { x: number; y: number; w: number; h: number };
 
 // Points in the footage, as shares of each clip's frame.
-const PASTA = { x: 0.41, y: 0.3 }; // the spaghetti at the top of the chef's toss (last toss frame)
+const PASTA = { x: 0.5, y: 0.37, h: 0.59 }; // the spaghetti tower rising out of the pan in the last toss frame (centre, height)
+const TOWER_SHAPE = { y: 0.43, h: 0.7 }; // the same tower in the floating-tower frames (centre, height)
 const TOWER_BOWL = { x: 0.479, y: 0.862, w: 0.75 }; // the white bowl under the tower (tower video)
 const FALL_BOWL = { x: 0.5, y: 0.7, w: 0.92 }; // the same bowl in the first frame of the fall
 
 // Scroll-scrubbed footage: numbered webp frames in public/story/<name> (phones: <name>-sm).
-const TOSS = { name: "toss", count: 36 }; // the chef's pan flip, 0.6 s to 2.0 s of the clip at 24 fps
+// The chef's toss at 24 fps: chicken flies up, dissolves into spaghetti at the top, the spaghetti falls back into the pan
+// (its rise played backwards) and is tossed up again (forwards), ending as a tower above the pan.
+const TOSS = { name: "toss", count: 64 };
 const FALL = { name: "fall", count: 63 }; // the tower falling into the bowl, at 16 fps
 // The floating tower, cut out of its studio backdrop (see-through webp) so it sits on any background; 12 fps,
 // played forwards then backwards on a loop.
@@ -254,17 +257,19 @@ export default function TasteStory() {
       const { chef, tower: t, fall: d } = layout.current;
       const live = visible.current && !reduced;
 
-      // 01: before scrolling the chef stands ready (a short loop); scrolling plays his pan flip frame by frame.
+      // 01: before scrolling the chef stands ready (a short loop); scrolling plays his toss frame by frame.
       play(chefVideo.current, live && explode <= 0);
       if (tossCanvas.current) {
         tossCanvas.current.style.opacity = `${clamp01(explode / 0.02)}`;
-        if (explode > 0) toss.draw(tossCanvas.current, explode / 0.42);
+        if (explode > 0) toss.draw(tossCanvas.current, explode / 0.55);
       }
-      // The camera eases in on the spaghetti as it flies.
+      // The camera eases in on the spaghetti on the last toss.
+      const push = 1 + 0.1 * ease((explode - 0.3) / 0.25);
       if (chefFrame.current) {
-        const push = ease((explode - 0.25) / 0.45);
         chefFrame.current.style.transformOrigin = `${PASTA.x * 100}% ${PASTA.y * 100}%`;
-        chefFrame.current.style.transform = `scale(${1 + 0.1 * push})`;
+        chefFrame.current.style.transform = `scale(${push})`;
+        // As the floating tower takes over from the spaghetti in his pan, the chef dissolves away (no double tower).
+        chefFrame.current.style.opacity = `${1 - ease((explode - 0.53) / 0.12)}`;
       }
 
       // The tower: grows out of the flying spaghetti into its place, then comes down onto the bowl of the fall.
@@ -284,15 +289,17 @@ export default function TasteStory() {
           mx = (d.x + FALL_BOWL.x * d.w - (t.x + ox)) * k;
           my = (d.y + FALL_BOWL.y * d.h - (t.y + oy)) * k;
         } else {
-          const k = ease((explode - 0.33) / 0.47);
-          s = 0.35 + 0.65 * k;
+          // It starts exactly over the spaghetti tower in the chef's pan (same size), then floats to its own place.
+          const k = ease((explode - 0.5) / 0.35);
+          const start = (push * PASTA.h * chef.h) / (TOWER_SHAPE.h * t.h);
+          s = start + (1 - start) * k;
           ox = t.w / 2;
-          oy = t.h * 0.4;
+          oy = t.h * TOWER_SHAPE.y;
           mx = (chef.x + PASTA.x * chef.w - (t.x + ox)) * (1 - k);
           my = (chef.y + PASTA.y * chef.h - (t.y + oy)) * (1 - k);
         }
         tower.current.style.transform = `translate(${mx + ox * (1 - s)}px, ${my + oy * (1 - s)}px) scale(${s})`;
-        const shown = ease((explode - 0.33) / 0.15) * (1 - ease((assemble - 0.2) / 0.12));
+        const shown = ease((explode - 0.5) / 0.1) * (1 - ease((assemble - 0.2) / 0.12));
         tower.current.style.opacity = `${shown}`;
         // The floating loop: forwards then backwards, drifting gently (held still when motion is reduced or off screen).
         if (shown > 0.001) {
@@ -384,25 +391,26 @@ export default function TasteStory() {
           },
         })
         .to({}, { duration: 1 })
-        // 01: the first scroll plays the pan flip (explode 0 → 0.42) while scene 1's words lift away.
-        // 01 → 02: the flying spaghetti becomes the tower (explode 0.33 → 0.8) as the cream panel wipes up over the chef.
-        // (On phones the words sit above the chef, so they stay a little longer, until the cream panel is on its way.)
-        .to(q("[data-scene=toss]"), { yPercent: -30, autoAlpha: 0, duration: 1.1, ease: "power2.in" }, window.matchMedia("(max-width: 1023px)").matches ? 1.1 : 0.45)
-        .to(q("[data-panel=second]"), { yPercent: 0, duration: 2.1, ease: "power2.inOut" }, 1.5)
-        .to(p, { explode: 1, duration: 3.1 }, 0.3)
-        .to(q("[data-fade=ballet]"), { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.12 }, 2.8)
-        .to(balletLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 2.9)
-        .to(p, { labels: 1, duration: 1.4 }, 3.6)
+        // 01: the first scroll plays the chef's toss (explode 0 → 0.55): the chicken flies up and turns into spaghetti in
+        // mid-air, the spaghetti falls back and gathers in the pan, and he tosses it up again. Scene 1's words lift away.
+        // 01 → 02: the tossed spaghetti becomes the floating tower (explode 0.5 → 0.85) as the cream panel wipes up.
+        // (On phones the words sit above the chef, so they stay longer, until the cream panel is on its way.)
+        .to(q("[data-scene=toss]"), { yPercent: -30, autoAlpha: 0, duration: 1.1, ease: "power2.in" }, window.matchMedia("(max-width: 1023px)").matches ? 1.9 : 0.45)
+        .to(q("[data-panel=second]"), { yPercent: 0, duration: 2, ease: "power2.inOut" }, 2.4)
+        .to(p, { explode: 1, duration: 4 }, 0.3)
+        .to(q("[data-fade=ballet]"), { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.12 }, 3.4)
+        .to(balletLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 3.5)
+        .to(p, { labels: 1, duration: 1.4 }, 4.3)
         // Hold on the welcome and the labelled tower, then clear them.
-        .to(p, { labels: 0, duration: 0.8 }, 5.8)
-        .to(balletLines, { yPercent: -OUT, duration: 0.7, stagger: 0.06, ease: "power2.in" }, 6)
-        .to(q("[data-fade=ballet]"), { autoAlpha: 0, duration: 0.5 }, 6)
+        .to(p, { labels: 0, duration: 0.8 }, 6.4)
+        .to(balletLines, { yPercent: -OUT, duration: 0.7, stagger: 0.06, ease: "power2.in" }, 6.6)
+        .to(q("[data-fade=ballet]"), { autoAlpha: 0, duration: 0.5 }, 6.6)
         // 02 → 03: the tower comes down onto the bowl and the fall plays, frame by frame, into the served dish.
-        .to(p, { assemble: 1, duration: 2.2 }, 6.3)
-        .to(q("[data-fade=plate]"), { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, 7.4)
-        .to(plateLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 7.5)
-        .to(q("[data-cta=plate]"), { autoAlpha: 1, y: 0, duration: 0.6 }, 8.5)
-        .to({}, { duration: 1 }, 9.1);
+        .to(p, { assemble: 1, duration: 2.2 }, 6.9)
+        .to(q("[data-fade=plate]"), { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.1 }, 8)
+        .to(plateLines, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power3.out" }, 8.1)
+        .to(q("[data-cta=plate]"), { autoAlpha: 1, y: 0, duration: 0.6 }, 9.1)
+        .to({}, { duration: 1 }, 9.7);
 
       // The light panel rises like poured cream: its top edge is a liquid wave that swells mid-way and settles flat.
       const panel = q("[data-panel=second]")[0] as HTMLElement;
